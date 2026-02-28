@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Kehadiran Atlet</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #f8f9fa; }
+        .card { margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .hidden { display: none; }
+        .btn-hapus {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <span class="navbar-brand mb-0 h1">🏃 Sistem Kehadiran Latihan Atlet</span>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row">
+        <!-- Kiri: Kelola Atlet -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Tambah Atlet</h5>
+                </div>
+                <div class="card-body">
+                    <form id="studentForm">
+                        <div class="mb-3">
+                            <label class="form-label">Nama Atlet</label>
+                            <input type="text" id="studentName" class="form-control" placeholder="" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Cabang Olahraga (Cabor)</label>
+                            <select id="studentCabor" class="form-select">
+                                <option value="Judo">Judo</option>
+                                <option value="Tarung Derajat">Tarung Derajat</option>
+                                <option value="Angkat Besi">Angkat Besi</option>
+                                <option value="Senam">Senam</option>
+                                <option value="Atletik">Atletik</option>
+                                <option value="Silat">Silat</option>
+                                <option value="Gulat">Gulat</option>
+                                <option value="Taekwondo">Taekwondo</option>
+                                <option value="Karate">Karate</option> 
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Simpan</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Daftar Atlet</h5>
+                    <span class="badge bg-light text-dark" id="jumlahAtlet">0</span>
+                </div>
+                <ul class="list-group list-group-flush" id="studentList">
+                    <!-- List Atlet akan muncul di sini -->
+                </ul>
+            </div>
+        </div>
+
+        <!-- Kanan: Konten Utama (Form atau Grafik) -->
+        <div class="col-md-8">
+            
+            <!-- Panel Dashboard (Default) -->
+            <div id="dashboardPanel" class="text-center mt-5">
+                <h3 class="text-muted">Pilih atlet di sebelah kiri untuk memulai</h3>
+            </div>
+
+            <!-- Panel Input Kehadiran -->
+            <div id="inputPanel" class="card hidden">
+                <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        Input Kehadiran: <span id="currentStudentName"></span>
+                        <span class="badge bg-warning text-dark ms-2" id="currentStudentCabor"></span>
+                    </h5>
+                    <button onclick="showDashboard()" class="btn btn-sm btn-light">Tutup</button>
+                </div>
+                <div class="card-body">
+                    <form id="attendanceForm">
+                        <input type="hidden" id="currentStudentId">
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Tanggal Latihan</label>
+                            <input type="date" id="attendanceDate" class="form-control" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Status Kehadiran</label>
+                            <select id="attendanceStatus" class="form-select" onchange="toggleFileInput()">
+                                <option value="Hadir">Hadir</option>
+                                <option value="Sakit">Sakit</option>
+                                <option value="Dispen">Dispen</option>
+                            </select>
+                        </div>
+
+                        <!-- Input File (Wajib jika Sakit/Dispen) -->
+                        <div class="mb-3 hidden" id="fileGroup">
+                            <label class="form-label text-danger">Unggah Bukti (Surat Sakit/Izin)</label>
+                            <input type="file" id="attendanceFile" class="form-control">
+                            <small class="text-muted">File akan disimpan di browser ini.</small>
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100">Simpan Kehadiran</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Panel Grafik & Riwayat -->
+            <div id="statsPanel" class="card hidden">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        Statistik: <span id="statsStudentName"></span>
+                        <span class="badge bg-warning text-dark ms-2" id="statsStudentCabor"></span>
+                    </h5>
+                    <div>
+                        <button onclick="showInputForm()" class="btn btn-sm btn-light">Input Data</button>
+                        <button onclick="showDashboard()" class="btn btn-sm btn-light">Tutup</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Grafik -->
+                    <div style="height: 300px;">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                    
+                    <hr>
+                    <!-- Tabel Riwayat -->
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0">Riwayat Terbaru</h6>
+                        <button class="btn btn-sm btn-danger" onclick="hapusRiwayatAtlet()">Hapus Riwayat</button>
+                    </div>
+                    <table class="table table-sm table-bordered mt-2">
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>Status</th>
+                                <th>Dokumen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <!-- Riwayat di sini -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- JAVASCRIPT LOGIC -->
+<script>
+    // --- INIT DATA ---
+    let students = JSON.parse(localStorage.getItem('atlet_students')) || [];
+    let attendance = JSON.parse(localStorage.getItem('atlet_attendance')) || [];
+    let myChart = null;
+
+    // --- RENDER FUNCTIONS ---
+    function renderStudentList() {
+        const list = document.getElementById('studentList');
+        const jumlahAtlet = document.getElementById('jumlahAtlet');
+        list.innerHTML = '';
+        
+        // Update jumlah atlet
+        jumlahAtlet.textContent = students.length;
+        
+        if (students.length === 0) {
+            list.innerHTML = '<li class="list-group-item text-muted text-center">Belum ada atlet.</li>';
+            return;
+        }
+
+        students.forEach((s) => {
+            list.innerHTML += `
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>${s.name}</strong>
+                        <br>
+                        <span class="badge bg-secondary">${s.cabor}</span>
+                    </div>
+                    <div>
+                        <button onclick="showInputFormById(${s.id})" class="btn btn-success btn-sm">Absen</button>
+                        <button onclick="showStatsById(${s.id})" class="btn btn-info btn-sm">Grafik</button>
+                        <button onclick="hapusAtlet(${s.id})" class="btn btn-danger btn-sm btn-hapus" title="Hapus Atlet">Hapus</button>
+                    </div>
+                </li>
+            `;
+        });
+    }
+
+    // --- NAVIGATION ---
+    function hideAllPanels() {
+        document.getElementById('dashboardPanel').classList.add('hidden');
+        document.getElementById('inputPanel').classList.add('hidden');
+        document.getElementById('statsPanel').classList.add('hidden');
+    }
+
+    function showDashboard() {
+        hideAllPanels();
+        document.getElementById('dashboardPanel').classList.remove('hidden');
+        renderStudentList();
+    }
+
+    // --- FORM & EVENT LISTENERS ---
+    document.getElementById('studentForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const name = document.getElementById('studentName').value;
+        const cabor = document.getElementById('studentCabor').value;
+        
+        const newId = students.length > 0 ? Math.max(...students.map(s => s.id)) + 1 : 1;
+        
+        students.push({ id: newId, name: name, cabor: cabor });
+        localStorage.setItem('atlet_students', JSON.stringify(students));
+        
+        document.getElementById('studentName').value = '';
+        document.getElementById('studentCabor').value = 'Sepak Bola'; // Reset
+        renderStudentList();
+        alert('Atlet berhasil ditambahkan!');
+    });
+
+    // --- FITUR HAPUS ATLET ---
+    function hapusAtlet(id) {
+        const atlet = students.find(s => s.id === id);
+        if (!atlet) return;
+        
+        const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus atlet "${atlet.name}"?\n\nPERINGATAN: Semua data kehadiran atlet ini juga akan dihapus!`);
+        
+        if (konfirmasi) {
+            // Hapus atlet dari array students
+            students = students.filter(s => s.id !== id);
+            
+            // Hapus kehadiran atlet ini dari array attendance
+            attendance = attendance.filter(a => a.studentId !== id);
+            
+            // Simpan perubahan ke localStorage
+            localStorage.setItem('atlet_students', JSON.stringify(students));
+            localStorage.setItem('atlet_attendance', JSON.stringify(attendance));
+            
+            // Refresh tampilan
+            showDashboard();
+            alert('Atlet dan datanya telah dihapus.');
+        }
+    }
+
+    // --- FITUR HAPUS RIWAYAT ATLET (DI PANEL STATISTIK) ---
+    function hapusRiwayatAtlet() {
+        const studentId = parseInt(document.getElementById('currentStudentId').value);
+        const atlet = students.find(s => s.id === studentId);
+        
+        if (!atlet) return;
+        
+        const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus semua riwayat kehadiran "${atlet.name}"?`);
+        
+        if (konfirmasi) {
+            // Hapus hanya kehadiran atlet ini
+            attendance = attendance.filter(a => a.studentId !== studentId);
+            localStorage.setItem('atlet_attendance', JSON.stringify(attendance));
+            
+            // Refresh panel statistik
+            showStatsById(studentId);
+        }
+    }
+
+    function toggleFileInput() {
+        const status = document.getElementById('attendanceStatus').value;
+        const fileGroup = document.getElementById('fileGroup');
+        if (status === 'Sakit' || status === 'Dispen') {
+            fileGroup.classList.remove('hidden');
+        } else {
+            fileGroup.classList.add('hidden');
+        }
+    }
+
+    function showInputFormById(id) {
+        const student = students.find(s => s.id === id);
+        hideAllPanels();
+        document.getElementById('inputPanel').classList.remove('hidden');
+        document.getElementById('currentStudentId').value = id;
+        document.getElementById('currentStudentName').innerText = student.name;
+        document.getElementById('currentStudentCabor').innerText = student.cabor;
+        
+        // Reset form
+        document.getElementById('attendanceForm').reset();
+        toggleFileInput();
+    }
+
+    function showInputForm() {
+        const id = parseInt(document.getElementById('currentStudentId').value);
+        showInputFormById(id);
+    }
+
+    // --- SIMPAN ATTENDANCE (DENGAN FILE) ---
+    document.getElementById('attendanceForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const studentId = parseInt(document.getElementById('currentStudentId').value);
+        const date = document.getElementById('attendanceDate').value;
+        const status = document.getElementById('attendanceStatus').value;
+        const fileInput = document.getElementById('attendanceFile');
+        
+        let fileData = null;
+
+        if (status === 'Sakit' || status === 'Dispen') {
+            if (fileInput.files.length === 0) {
+                alert('Mohon upload bukti dokumen terlebih dahulu!');
+                return;
+            }
+            // Convert file to Base64
+            fileData = await toBase64(fileInput.files[0]);
+        }
+
+        const newAttendance = {
+            id: attendance.length + 1,
+            studentId: studentId,
+            date: date,
+            status: status,
+            fileName: fileInput.files.length > 0 ? fileInput.files[0].name : null,
+            fileData: fileData
+        };
+
+        attendance.push(newAttendance);
+        localStorage.setItem('atlet_attendance', JSON.stringify(attendance));
+
+        alert('Kehadiran berhasil disimpan!');
+        showStatsById(studentId);
+    });
+
+    // Helper: Convert File to Base64
+    const toBase64 = file => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+    });
+
+    // --- GRAFik & STATISTIK ---
+    function showStatsById(id) {
+        const student = students.find(s => s.id === id);
+        if (!student) {
+            showDashboard();
+            return;
+        }
+        
+        hideAllPanels();
+        document.getElementById('statsPanel').classList.remove('hidden');
+        document.getElementById('statsStudentName').innerText = student.name;
+        document.getElementById('statsStudentCabor').innerText = student.cabor;
+        document.getElementById('currentStudentId').value = id;
+
+        // Filter Data
+        const myData = attendance.filter(a => a.studentId === id);
+        
+        // Hitung Statistik
+        const counts = { Hadir: 0, Sakit: 0, Dispen: 0 };
+        myData.forEach(a => {
+            if (counts[a.status] !== undefined) counts[a.status]++;
+        });
+
+        // Render Tabel Riwayat
+        const tbody = document.getElementById('historyTableBody');
+        tbody.innerHTML = '';
+        
+        if (myData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center">Belum ada riwayat kehadiran.</td></tr>';
+        } else {
+            // Urutkan terbaru dulu
+            [...myData].reverse().forEach(a => {
+                let docLink = '-';
+                if (a.fileData) {
+                    docLink = `<a href="${a.fileData}" download="${a.fileName}" class="btn btn-primary btn-sm">Download</a>`;
+                }
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${a.date}</td>
+                        <td>
+                            <span class="badge bg-${a.status === 'Hadir' ? 'success' : (a.status === 'Sakit' ? 'danger' : 'warning')}">
+                                ${a.status}
+                            </span>
+                        </td>
+                        <td>${docLink}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Render Chart
+        const ctx = document.getElementById('attendanceChart').getContext('2d');
+        if (myChart) myChart.destroy();
+
+        myChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Hadir', 'Sakit', 'Dispen'],
+                datasets: [{
+                    label: 'Jumlah',
+                    data: [counts.Hadir, counts.Sakit, counts.Dispen],
+                    backgroundColor: ['rgba(75, 192, 192, 0.6)', 'rgba(255, 99, 132, 0.6)', 'rgba(255, 206, 86, 0.6)'],
+                    borderColor: ['rgba(75, 192, 192, 1)', 'rgba(255, 99, 132, 1)', 'rgba(255, 206, 86, 1)'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+
+    // Init
+    renderStudentList();
+
+</script>
+</body>
+</html>
